@@ -17,6 +17,9 @@ int main(int argc, char*argv[]) {
 			chunk++;
 		}
 	}
+	if (argc > 3) {
+		fseek(f, atoi(argv[3]), SEEK_CUR);
+	}
 	char line[chunk];
 	int amt = chunk;
 	while (amt != 0) {

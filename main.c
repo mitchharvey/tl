@@ -64,10 +64,10 @@ void addItem(const char *sub, const char *str, FILE *tlfile)
 	for (int i = 0; i < msublen + mstrlen; i++) {
 		int idx = i + 10;
 		unsigned char xbyte = 0x00;
-		for (int j = idx - 1; j >= 9; j--) {
-			xbyte ^= dm[j];
-			printf("xb ^ %02x = %02x\n", dm[j], xbyte);
-		}
+		//for (int j = idx - 1; j >= 9; j--) {
+			xbyte ^= dm[idx-1];
+			printf("xb ^ %02x = %02x\n", dm[idx-1], xbyte);
+		//}
 		printf("fxb: %c (%02x) ^ %02x = %02x\n", m[i], m[i], xbyte, m[i] ^ xbyte);
 		dm[idx] = m[i] ^ xbyte ^ idx;
 	}
@@ -95,9 +95,9 @@ void readItem(FILE *tlfile)
 	for (int i = 0; i < msublen + mstrlen; i++) {
 		int idx = i + 10;
 		unsigned char xbyte = 0x00;
-		for (int j = idx - 1; j >= 9; j--) {
-			xbyte ^= m[j];
-		}
+		//for (int j = idx - 1; j >= 9; j--) {
+			xbyte ^= m[idx-1];
+		//}
 		// printf("fxb: %c (%02x) ^ %02x = %02x\n", m[idx], m[idx], xbyte, m[idx] ^ xbyte);
 		dm[i] = m[idx] ^ xbyte ^ idx;
 	}
