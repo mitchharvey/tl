@@ -5,8 +5,8 @@
 
 const char *filename = ".tl";
 unsigned char version = 1;
-unsigned char msublen = 20;
-unsigned char mstrlen = 50;
+unsigned char msublen = 10;
+unsigned char mstrlen = 10;
 
 unsigned int mlen;
 unsigned int msize;
@@ -48,37 +48,32 @@ void addItem(const char *sub, const char *str, FILE *tlfile)
 	unsigned char status = 0x01;
 	unsigned long long epoch = time(NULL);
 	unsigned char random = randbyte();
-	unsigned char msub[msublen];
-	unsigned char mstr[mstrlen];
-
-	for (int i = 0; i < msublen; i++) {
-		msub[i] = 0;
+	unsigned char m[msublen + mstrlen];
+	for (int i = 0; i < msublen + mstrlen; i++) {
+		m[i] = 0;
 	}
-	memcpy(msub, sub, strnlen(sub, msublen));
-	for (int i = 0; i < mstrlen; i++) {
-		mstr[i] = 0;
-	}
-	memcpy(mstr, str, strnlen(str, mstrlen));
+	memcpy(m, sub, strnlen(sub, msublen));
+	memcpy(m + msublen, str, strnlen(str, mstrlen));
 
-	unsigned char m[msize];
-	m[0] = status;
+	unsigned char dm[msize];
+	dm[0] = status;
 	for (int i = 0; i < 8; i++) {
-		int byte = epoch >> (i * 8) & 0xFF;
-		printf("%d: %02x\n", i, byte);
-		m[i + 1] = byte;
+		dm[i + 1] = epoch >> (i * 8) & 0xFF;
 	}
-	m[9] = random;
-	for (int i = 0; i < msublen; i++) {
-		int idx = i + 9;
-		m[idx] = m[idx - 1] ^ msub[i];
-	}
-	for (int i = 0; i < mstrlen; i++) {
-		int idx = i + 9 + msublen;
-		m[idx] = m[idx - 1] ^ mstr[i];
+	dm[9] = random;
+	for (int i = 0; i < msublen + mstrlen; i++) {
+		int idx = i + 10;
+		unsigned char xbyte = 0x00;
+		for (int j = idx - 1; j >= 9; j--) {
+			xbyte ^= dm[j];
+			printf("xb ^ %02x = %02x\n", dm[j], xbyte);
+		}
+		printf("fxb: %c (%02x) ^ %02x = %02x\n", m[i], m[i], xbyte, m[i] ^ xbyte);
+		dm[idx] = m[i] ^ xbyte ^ idx;
 	}
 
-	printf("s%d; e%llu; r%02x; %s;;; %s\n", status, epoch, random, msub, mstr);
-	fwrite(m, msize, 1, tlfile);
+	printf("s%d; e%llu; r%02x; %s;;; %s\n", status, epoch, random, m, m + msublen);
+	fwrite(dm, msize, 1, tlfile);
 }
 
 void readItem(FILE *tlfile)
@@ -89,25 +84,25 @@ void readItem(FILE *tlfile)
 	unsigned char status = m[0];
 	unsigned long long epoch = 0x00;
 	for (int i = 0; i < 8; i++) {
-		int byte = m[i + 1] << (i * 8);
-		printf("%d: %02x\n", i, byte);
-		epoch += byte;
+		epoch += m[i + 1] << (i * 8);
 	}
 	unsigned char random = m[9];
 
-	unsigned char msub[msublen];
-	unsigned char mstr[mstrlen];
+	// unsigned char msub[msublen];
+	// unsigned char mstr[mstrlen];
+	unsigned char dm[msublen + mstrlen];
 
-	for (int i = 0; i < msublen; i++) {
-		int idx = i + 9;
-		msub[i] = m[idx] ^ m[idx - 1];
-	}
-	for (int i = 0; i < mstrlen; i++) {
-		int idx = i + 9 + msublen;
-		mstr[i] = m[idx] ^ m[idx - 1];
+	for (int i = 0; i < msublen + mstrlen; i++) {
+		int idx = i + 10;
+		unsigned char xbyte = 0x00;
+		for (int j = idx - 1; j >= 9; j--) {
+			xbyte ^= m[j];
+		}
+		// printf("fxb: %c (%02x) ^ %02x = %02x\n", m[idx], m[idx], xbyte, m[idx] ^ xbyte);
+		dm[i] = m[idx] ^ xbyte ^ idx;
 	}
 
-	printf("s%d; e%llu; r%02x; %s;;; %s\n", status, epoch, random, msub, mstr);
+	printf("s%d; e%llu; r%02x; %s;;; %s\n", status, epoch, random, dm, dm + msublen);
 }
 
 int main(int argc, char *argv[])

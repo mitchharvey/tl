@@ -1,0 +1,36 @@
+#include <stdio.h>
+#include <stdlib.h>
+
+int main(int argc, char*argv[]) {
+	if (argc < 2) {
+		return 1;
+	}
+	FILE *f = fopen(argv[1], "r");
+	fseek(f, 0L, SEEK_END);
+	int fsize = ftell(f);
+	rewind(f);
+	int chunk = 1;
+	if (argc > 2) {
+		chunk = atoi(argv[2]);
+	} else {
+		while ((chunk) * (chunk) < fsize) {
+			chunk++;
+		}
+	}
+	char line[chunk];
+	int amt = chunk;
+	while (amt != 0) {
+		amt = fread(line, 1, chunk, f);
+		for (int i = 0; i < amt; i++) {
+			int fg = (line[i] & 0x7);
+			int bg = ((line[i] >> 4) & 0x7);
+			if (fg == bg) {
+				fg = (fg + 1) % 8;
+			}
+			printf("\033[0;%d;%dm%02x", 30 + fg, 40 + bg, line[i] & 0xFF);
+		}
+		printf("\033[0m\n");
+	}
+	printf("\033[0m");
+	return 0;
+}
