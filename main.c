@@ -7,6 +7,7 @@ const char *filename = ".tl";
 unsigned char version = 1;
 unsigned char msublen = 10;
 unsigned char mstrlen = 10;
+unsigned char headerlen = 3;
 
 unsigned int mlen;
 unsigned int msize;
@@ -49,84 +50,70 @@ void initDbFile(FILE *tlfile)
 		mlen = (fsize - 3) / msize;
 	}
 
-	printf("version %d; subl %d; strl %d; msz %d; ml %d\n", version,
-	       msublen, mstrlen, msize, mlen);
+	printf("version %d; subl %d; strl %d; msz %d; ml %d\n", version, msublen, mstrlen, msize, mlen);
 }
 
-void addItem(const char *sub, const char *str, FILE *tlfile)
+void addItem(const char *subject, const char *message, FILE *tlfile)
 {
-	unsigned char status = 0x01;
-	unsigned long long epoch = time(NULL);
+	unsigned char m[msize];
+	int idx = 0;
 	unsigned char random = randbyte();
-	unsigned char m[msublen + mstrlen];
-	memset(m, 0, msublen + mstrlen);
-	memcpy(m, sub, strnlen(sub, msublen));
-	memcpy(m + msublen, str, strnlen(str, mstrlen));
-
-	unsigned char dm[msize];
-	dm[0] = status;
+	m[idx++] = random;
+	unsigned char status = 0x01;
+	m[idx++] = status;
+	unsigned long long epoch = time(NULL);
 	for (int i = 0; i < 8; i++) {
-		dm[i + 1] = epoch >> (i * 8) & 0xFF;
+		m[idx++] = epoch >> (i * 8) & 0xFF;
 	}
-	dm[9] = random;
-	for (int i = 0; i < msublen + mstrlen; i++) {
-		int idx = i + 10;
-		dm[idx] = m[i] ^ dm[idx - 1] ^ idx;
+	memset(m + idx, 0, msublen + mstrlen);
+	memcpy(m + idx, subject, strnlen(subject, msublen));
+	idx += msublen;
+	memcpy(m + idx, message, strnlen(message, mstrlen));
+	idx += mstrlen;
+
+	for (int i = 1; i < msize; i++) {
+		//printf("%02x ^ %02x = %02x\n", m[i], m[i - 1], m[i] ^ m[i - 1]);
+		m[i] = m[i] ^ m[i - 1] ^ xorshift8(i);
 	}
 
-	printf("s%d; e%llu; r%02x; %s;;; %s\n", status, epoch, random, m,
-	       m + msublen);
-	fwrite(dm, msize, 1, tlfile);
+	printf("s%d; e%llu; r%02x; %s;;; %s\n", status, epoch, random, subject, message);
+	fwrite(m, msize, 1, tlfile);
 }
 
 void readItem(FILE *tlfile)
 {
 	unsigned char m[msize];
+	int idx = 0;
 	fread(m, msize, 1, tlfile);
 
-	unsigned char status = m[0];
+	for (int i = msize; i >= 1; i--) {
+		//printf("%02x ^ %02x = %02x\n", m[i], m[i - 1], m[i] ^ m[i - 1]);
+		m[i] = m[i] ^ m[i - 1] ^ xorshift8(i);
+	}
+
+	unsigned char random = m[idx++];
+	unsigned char status = m[idx++];
 	unsigned long long epoch = 0x00;
 	for (int i = 0; i < 8; i++) {
-		epoch += m[i + 1] << (i * 8);
+		epoch += m[idx++] << (i * 8);
 	}
-	unsigned char random = m[9];
-	unsigned char dm[msublen + mstrlen];
+	unsigned char subject[msublen + 1]; // add space for null byte
+	memcpy(subject, m + idx, msublen);
+	subject[msublen] = 0; // set null byte
+	idx += msublen;
+	unsigned char message[mstrlen + 1];
+	memcpy(message, m + idx, mstrlen);
+	subject[mstrlen] = 0;
+	idx += mstrlen;
 
-	for (int i = 0; i < msublen + mstrlen; i++) {
-		int idx = i + 10;
-		dm[i] = m[idx] ^ m[idx - 1] ^ idx;
-	}
-
-	printf("s%d; e%llu; r%02x; %s;;; %s\n", status, epoch, random, dm,
-	       dm + msublen);
+	printf("s%d; e%llu; r%02x; %s;;; %s\n", status, epoch, random, subject, message);
 }
 
 int main(int argc, char *argv[])
 {
-	/*int buckets[256] = { 0 };
-	for (int i = 0; i < 256; i++)
-	{
-		buckets[xorshift8(i)]++;
-	}
-	for (int i = 0; i < 256; i++) {
-		if (buckets[i] > 0) {
-			printf("%d -> %d: %d\n", i, xorshift8(i), buckets[i]);
-		}
-	}
-	printf("%d\n", xorshift8(atoi(argv[1])));
-	return 0;*/
-
 	int ec = 0;
 	FILE *tlfile = fopen(filename, "a+");
 	initDbFile(tlfile);
-
-	struct msg {
-		unsigned char status;
-		unsigned long long epoch;
-		unsigned char random;
-		unsigned char subject[msublen];
-		unsigned char message[mstrlen];
-	};
 
 	if (argc == 1) {
 		for (int i = 0; i < mlen; i++) {

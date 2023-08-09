@@ -1,8 +1,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-int main(int argc, char*argv[]) {
+int main(int argc, char *argv[])
+{
 	if (argc < 2) {
+		printf("USAGE: %s FILE [output width] [skip bytes]\n", argv[0]);
 		return 1;
 	}
 	FILE *f = fopen(argv[1], "r");
@@ -10,14 +12,14 @@ int main(int argc, char*argv[]) {
 	int fsize = ftell(f);
 	rewind(f);
 	int chunk = 1;
-	if (argc > 2) {
+	if (argc > 2 && atoi(argv[2]) > 0) {
 		chunk = atoi(argv[2]);
 	} else {
 		while ((chunk) * (chunk) < fsize) {
 			chunk++;
 		}
 	}
-	if (argc > 3) {
+	if (argc > 3 && atoi(argv[3]) > 0) {
 		fseek(f, atoi(argv[3]), SEEK_CUR);
 	}
 	char line[chunk];
