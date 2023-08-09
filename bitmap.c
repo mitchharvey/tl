@@ -27,12 +27,18 @@ int main(int argc, char *argv[])
 	while (amt != 0) {
 		amt = fread(line, 1, chunk, f);
 		for (int i = 0; i < amt; i++) {
-			int fg = (line[i] & 0x7);
-			int bg = ((line[i] >> 4) & 0x7);
-			if (fg == bg) {
-				fg = (fg + 1) % 8;
+			if (getenv("CLASSIC_COLORS") != NULL) {
+				int fg = (line[i] & 0x7);
+				int bg = ((line[i] >> 4) & 0x7);
+				if (fg == bg) {
+					fg = (fg + 1) % 8;
+				}
+				printf("\033[0;%d;%dm%02x", 30 + fg, 40 + bg, line[i] & 0xFF);
+			} else {
+				int fg = line[i] % 216;
+				int bg = (fg + 108) % 216;
+				printf("\033[38;5%dm\033[48;5;%dm%02x", fg + 16, bg + 16, line[i] & 0xFF);
 			}
-			printf("\033[0;%d;%dm%02x", 30 + fg, 40 + bg, line[i] & 0xFF);
 		}
 		printf("\033[0m\n");
 	}
